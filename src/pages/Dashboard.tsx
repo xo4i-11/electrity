@@ -2,17 +2,34 @@ import { Zap, TrendingDown, DollarSign, Calendar } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area } from "recharts";
 import StatsCard from "@/components/StatsCard";
-
-const data = [
-  { month: "Jan", usage: 450, cost: 67 },
-  { month: "Feb", usage: 380, cost: 57 },
-  { month: "Mar", usage: 520, cost: 78 },
-  { month: "Apr", usage: 490, cost: 73 },
-  { month: "May", usage: 610, cost: 91 },
-  { month: "Jun", usage: 720, cost: 108 },
-];
+import { useMonthlyElectricityData } from "@/hooks/useElectricityData";
+import { toast } from "sonner";
 
 const Dashboard = () => {
+  const { data: electricityData, isLoading, error } = useMonthlyElectricityData();
+
+  if (error) {
+    toast.error("Failed to load electricity data");
+  }
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gradient-bg flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+          <p className="text-muted-foreground">Loading electricity data...</p>
+        </div>
+      </div>
+    );
+  }
+
+  const data = electricityData?.chartData || [];
+  const stats = electricityData?.stats || {
+    currentUsage: 0,
+    monthlyCost: 0,
+    averageDaily: 0,
+    billingDays: 0,
+  };
   return (
     <div className="min-h-screen bg-gradient-bg">
       <div className="container mx-auto px-4 py-8">
@@ -24,29 +41,29 @@ const Dashboard = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
           <StatsCard
             title="Current Usage"
-            value="720 kWh"
+            value={`${stats.currentUsage} kWh`}
             change="+12% from last month"
             changeType="negative"
             icon={Zap}
           />
           <StatsCard
             title="Monthly Cost"
-            value="$108"
+            value={`$${stats.monthlyCost}`}
             change="+$15 from last month"
             changeType="negative"
             icon={DollarSign}
           />
           <StatsCard
             title="Average Daily"
-            value="24 kWh"
+            value={`${stats.averageDaily} kWh`}
             change="-5% from last month"
             changeType="positive"
             icon={TrendingDown}
           />
           <StatsCard
             title="Billing Period"
-            value="12 Days"
-            change="Ends in 12 days"
+            value={`${stats.billingDays} Days`}
+            change={`Ends in ${stats.billingDays} days`}
             changeType="neutral"
             icon={Calendar}
           />

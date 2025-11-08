@@ -1,0 +1,4 @@
+project_id = "kdakgnhiptfuambtphdb"
+
+[functions.electricity-data]
+verify_jwt = false

@@ -1,16 +1,32 @@
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-
-const historyData = [
-  { date: "June 2024", usage: "720 kWh", cost: "$108.00", status: "Paid" },
-  { date: "May 2024", usage: "610 kWh", cost: "$91.50", status: "Paid" },
-  { date: "April 2024", usage: "490 kWh", cost: "$73.50", status: "Paid" },
-  { date: "March 2024", usage: "520 kWh", cost: "$78.00", status: "Paid" },
-  { date: "February 2024", usage: "380 kWh", cost: "$57.00", status: "Paid" },
-  { date: "January 2024", usage: "450 kWh", cost: "$67.50", status: "Paid" },
-];
+import { useElectricityHistory } from "@/hooks/useElectricityData";
+import { toast } from "sonner";
 
 const History = () => {
+  const { data: historyData, isLoading, error } = useElectricityHistory();
+
+  if (error) {
+    toast.error("Failed to load electricity history");
+  }
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gradient-bg flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+          <p className="text-muted-foreground">Loading history data...</p>
+        </div>
+      </div>
+    );
+  }
+
+  const records = historyData?.records || [];
+  const summary = historyData?.summary || {
+    totalUsage: 0,
+    totalCost: 0,
+    averageMonthlyCost: 0,
+  };
   return (
     <div className="min-h-screen bg-gradient-bg">
       <div className="container mx-auto px-4 py-8">
@@ -31,7 +47,7 @@ const History = () => {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {historyData.map((record, index) => (
+                {records.map((record, index) => (
                   <TableRow key={index} className="hover:bg-muted/50 transition-colors">
                     <TableCell className="font-medium">{record.date}</TableCell>
                     <TableCell>{record.usage}</TableCell>
@@ -53,15 +69,15 @@ const History = () => {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="space-y-2">
               <p className="text-sm text-muted-foreground">Total Usage (6 months)</p>
-              <p className="text-3xl font-bold text-foreground">3,170 kWh</p>
+              <p className="text-3xl font-bold text-foreground">{summary.totalUsage.toLocaleString()} kWh</p>
             </div>
             <div className="space-y-2">
               <p className="text-sm text-muted-foreground">Total Cost (6 months)</p>
-              <p className="text-3xl font-bold text-foreground">$475.50</p>
+              <p className="text-3xl font-bold text-foreground">${summary.totalCost.toFixed(2)}</p>
             </div>
             <div className="space-y-2">
               <p className="text-sm text-muted-foreground">Average Monthly Cost</p>
-              <p className="text-3xl font-bold text-foreground">$79.25</p>
+              <p className="text-3xl font-bold text-foreground">${summary.averageMonthlyCost.toFixed(2)}</p>
             </div>
           </div>
         </Card>
