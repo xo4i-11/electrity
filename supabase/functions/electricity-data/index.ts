@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.80.0";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -18,57 +19,105 @@ interface HistoryRecord {
   status: string;
 }
 
-// This function will later integrate with ML models for predictions
-// Currently returns sample data for electricity consumption analysis
 serve(async (req) => {
-  // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
+    const authHeader = req.headers.get('Authorization');
+    if (!authHeader) {
+      throw new Error('No authorization header');
+    }
+
+    const supabase = createClient(
+      Deno.env.get('SUPABASE_URL') ?? '',
+      Deno.env.get('SUPABASE_ANON_KEY') ?? '',
+      { global: { headers: { Authorization: authHeader } } }
+    );
+
+    const { data: { user }, error: userError } = await supabase.auth.getUser();
+    if (userError || !user) {
+      throw new Error('Unauthorized');
+    }
+
     const url = new URL(req.url);
     const dataType = url.searchParams.get('type') || 'monthly';
 
-    console.log(`Fetching electricity data of type: ${dataType}`);
+    console.log(`Fetching electricity data of type: ${dataType} for user: ${user.id}`);
 
     let responseData: any;
 
     if (dataType === 'monthly') {
-      // Monthly consumption data for charts
-      // TODO: Replace with actual database query and ML predictions
+      // Get current month billing data
+      const currentDate = new Date();
+      const currentMonth = currentDate.getMonth() + 1;
+      const currentYear = currentDate.getFullYear();
+
+      const { data: billing } = await supabase
+        .from('billing')
+        .select('*')
+        .eq('user_id', user.id)
+        .eq('month', currentMonth)
+        .eq('year', currentYear)
+        .maybeSingle();
+
+      // Get last 6 months of billing data for chart
+      const { data: monthlyData } = await supabase
+        .from('billing')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('year', { ascending: false })
+        .order('month', { ascending: false })
+        .limit(6);
+
+      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      
+      const chartData = (monthlyData || []).reverse().map(record => ({
+        month: monthNames[record.month - 1],
+        usage: record.total_kwh,
+        cost: record.total_cost,
+      }));
+
       responseData = {
-        chartData: [
-          { month: "Jan", usage: 450, cost: 67 },
-          { month: "Feb", usage: 380, cost: 57 },
-          { month: "Mar", usage: 520, cost: 78 },
-          { month: "Apr", usage: 490, cost: 73 },
-          { month: "May", usage: 610, cost: 91 },
-          { month: "Jun", usage: 720, cost: 108 },
-        ] as ElectricityDataPoint[],
+        chartData,
         stats: {
-          currentUsage: 720,
-          monthlyCost: 108,
-          averageDaily: 24,
-          billingDays: 12,
+          currentUsage: billing?.total_kwh || 0,
+          monthlyCost: billing?.total_cost || 0,
+          averageDaily: billing ? (billing.total_kwh / 30).toFixed(1) : 0,
+          billingDays: currentDate.getDate(),
         }
       };
     } else if (dataType === 'history') {
-      // Historical billing records
-      // TODO: Replace with actual database query
+      // Get all billing history
+      const { data: billingHistory } = await supabase
+        .from('billing')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('year', { ascending: false })
+        .order('month', { ascending: false });
+
+      const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      
+      const records = (billingHistory || []).map(record => ({
+        date: `${monthNames[record.month - 1]} ${record.year}`,
+        usage: `${record.total_kwh} kWh`,
+        cost: `$${record.total_cost.toFixed(2)}`,
+        status: 'Paid',
+      }));
+
+      const totalUsage = (billingHistory || []).reduce((sum, record) => sum + record.total_kwh, 0);
+      const totalCost = (billingHistory || []).reduce((sum, record) => sum + record.total_cost, 0);
+      const averageMonthlyCost = billingHistory && billingHistory.length > 0 
+        ? totalCost / billingHistory.length 
+        : 0;
+
       responseData = {
-        records: [
-          { date: "June 2024", usage: "720 kWh", cost: "$108.00", status: "Paid" },
-          { date: "May 2024", usage: "610 kWh", cost: "$91.50", status: "Paid" },
-          { date: "April 2024", usage: "490 kWh", cost: "$73.50", status: "Paid" },
-          { date: "March 2024", usage: "520 kWh", cost: "$78.00", status: "Paid" },
-          { date: "February 2024", usage: "380 kWh", cost: "$57.00", status: "Paid" },
-          { date: "January 2024", usage: "450 kWh", cost: "$67.50", status: "Paid" },
-        ] as HistoryRecord[],
+        records,
         summary: {
-          totalUsage: 3170,
-          totalCost: 475.50,
-          averageMonthlyCost: 79.25,
+          totalUsage,
+          totalCost,
+          averageMonthlyCost,
         }
       };
     } else {
@@ -87,12 +136,13 @@ serve(async (req) => {
 
   } catch (error) {
     console.error('Error in electricity-data function:', error);
+    const status = error instanceof Error && error.message === 'Unauthorized' ? 401 : 500;
     return new Response(
       JSON.stringify({ 
         error: error instanceof Error ? error.message : 'Unknown error occurred' 
       }),
       {
-        status: 500,
+        status,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       }
     );

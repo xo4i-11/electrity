@@ -5,3 +5,6 @@ verify_jwt = false
 
 [functions.ai-energy-advisor]
 verify_jwt = false
+
+[functions.electricity-usage]
+verify_jwt = false

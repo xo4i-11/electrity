@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 
 const BACKEND_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/electricity-data`;
 
@@ -32,7 +33,14 @@ export const useMonthlyElectricityData = () => {
   return useQuery({
     queryKey: ["electricity-data", "monthly"],
     queryFn: async () => {
-      const response = await fetch(`${BACKEND_URL}?type=monthly`);
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      const response = await fetch(`${BACKEND_URL}?type=monthly`, {
+        headers: {
+          Authorization: `Bearer ${session?.access_token}`,
+        },
+      });
+      
       if (!response.ok) {
         throw new Error("Failed to fetch monthly electricity data");
       }
@@ -49,7 +57,14 @@ export const useElectricityHistory = () => {
   return useQuery({
     queryKey: ["electricity-data", "history"],
     queryFn: async () => {
-      const response = await fetch(`${BACKEND_URL}?type=history`);
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      const response = await fetch(`${BACKEND_URL}?type=history`, {
+        headers: {
+          Authorization: `Bearer ${session?.access_token}`,
+        },
+      });
+      
       if (!response.ok) {
         throw new Error("Failed to fetch electricity history");
       }

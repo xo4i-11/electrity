@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.80.0";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -16,14 +17,61 @@ serve(async (req) => {
   }
 
   try {
-    const { messages, electricityData } = await req.json();
+    const authHeader = req.headers.get('Authorization');
+    if (!authHeader) {
+      throw new Error('No authorization header');
+    }
+
+    const supabase = createClient(
+      Deno.env.get('SUPABASE_URL') ?? '',
+      Deno.env.get('SUPABASE_ANON_KEY') ?? '',
+      { global: { headers: { Authorization: authHeader } } }
+    );
+
+    const { data: { user }, error: userError } = await supabase.auth.getUser();
+    if (userError || !user) {
+      throw new Error('Unauthorized');
+    }
+
+    const { messages } = await req.json();
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     
     if (!LOVABLE_API_KEY) {
       throw new Error("LOVABLE_API_KEY is not configured");
     }
 
-    console.log("AI Energy Advisor request received");
+    // Fetch user's electricity data from database
+    const currentDate = new Date();
+    const currentMonth = currentDate.getMonth() + 1;
+    const currentYear = currentDate.getFullYear();
+
+    const { data: billing } = await supabase
+      .from('billing')
+      .select('*')
+      .eq('user_id', user.id)
+      .eq('month', currentMonth)
+      .eq('year', currentYear)
+      .maybeSingle();
+
+    const { data: recentUsage } = await supabase
+      .from('electricity_usage')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('date', { ascending: false })
+      .order('hour', { ascending: false })
+      .limit(24);
+
+    const electricityData = {
+      currentMonth: {
+        total_cost: billing?.total_cost || 0,
+        total_kwh: billing?.total_kwh || 0,
+        peak_cost: billing?.peak_cost || 0,
+        normal_cost: billing?.normal_cost || 0,
+      },
+      recentUsage: recentUsage || [],
+    };
+
+    console.log("AI Energy Advisor request received for user:", user.id);
 
     // System prompt with electricity analysis context
     const systemPrompt = `You are an intelligent energy advisor AI that analyzes electricity consumption patterns and provides personalized recommendations.

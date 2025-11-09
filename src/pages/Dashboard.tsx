@@ -4,6 +4,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import StatsCard from "@/components/StatsCard";
 import { useMonthlyElectricityData } from "@/hooks/useElectricityData";
 import { toast } from "sonner";
+import AddUsageDialog from "@/components/AddUsageDialog";
 
 const Dashboard = () => {
   const { data: electricityData, isLoading, error } = useMonthlyElectricityData();
@@ -33,9 +34,12 @@ const Dashboard = () => {
   return (
     <div className="min-h-screen bg-gradient-bg">
       <div className="container mx-auto px-4 py-8">
-        <div className="mb-8">
-          <h1 className="text-4xl font-bold text-foreground mb-2">Energy Dashboard</h1>
-          <p className="text-muted-foreground">Monitor and analyze your electricity consumption</p>
+        <div className="mb-8 flex items-center justify-between">
+          <div>
+            <h1 className="text-4xl font-bold text-foreground mb-2">Energy Dashboard</h1>
+            <p className="text-muted-foreground">Monitor and analyze your electricity consumption</p>
+          </div>
+          <AddUsageDialog />
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">

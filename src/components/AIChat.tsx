@@ -4,7 +4,7 @@ import { Input } from "./ui/input";
 import { Card } from "./ui/card";
 import { Send, Bot, User, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { useMonthlyElectricityData } from "@/hooks/useElectricityData";
+import { supabase } from "@/integrations/supabase/client";
 
 interface Message {
   role: 'user' | 'assistant';
@@ -16,7 +16,6 @@ const AIChat = () => {
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const { data: electricityData } = useMonthlyElectricityData();
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -35,16 +34,15 @@ const AIChat = () => {
     setIsLoading(true);
 
     try {
+      const { data: { session } } = await supabase.auth.getSession();
+      
       const resp = await fetch(CHAT_URL, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
+          Authorization: `Bearer ${session?.access_token}`,
         },
-        body: JSON.stringify({ 
-          messages: newMessages,
-          electricityData: electricityData 
-        }),
+        body: JSON.stringify({ messages: newMessages }),
       });
 
       if (!resp.ok) {

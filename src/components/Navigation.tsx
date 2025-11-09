@@ -1,7 +1,18 @@
-import { Home, History, Settings } from "lucide-react";
+import { Home, History, Settings, LogOut } from "lucide-react";
 import { NavLink } from "./NavLink";
+import { useAuth } from "@/hooks/useAuth";
+import { Button } from "./ui/button";
+import { useNavigate } from "react-router-dom";
 
 const Navigation = () => {
+  const { signOut, user } = useAuth();
+  const navigate = useNavigate();
+
+  const handleSignOut = async () => {
+    await signOut();
+    navigate("/auth");
+  };
+
   return (
     <nav className="sticky top-0 z-50 bg-card/95 backdrop-blur-sm border-b border-border shadow-sm">
       <div className="container mx-auto px-4">
@@ -76,6 +87,16 @@ const Navigation = () => {
               <Settings className="w-4 h-4" />
               <span className="font-medium">Settings</span>
             </NavLink>
+            
+            <div className="flex items-center gap-4 ml-4 pl-4 border-l border-border">
+              <span className="text-sm text-muted-foreground hidden md:block">
+                {user?.email}
+              </span>
+              <Button variant="ghost" size="sm" onClick={handleSignOut}>
+                <LogOut className="h-4 w-4 mr-2" />
+                Sign Out
+              </Button>
+            </div>
           </div>
         </div>
       </div>
